@@ -13,8 +13,10 @@
 #
 # Rerun this script whenever the schema changes to keep the template in sync.
 #
-# NOTE: The derived 'contexts' column in the cases sheet uses TEXTJOIN with
-# implicit array evaluation and requires Excel 365 / Office 2021 or later.
+# SIMPLIFIED TEMPLATE (ADR-008): this workbook carries only the fields the
+# network tool reads, plus two calculated epi-window helper columns and a
+# context_notes free-text column. The earlier 32-column linelist version is
+# retained in git at tag `full-linelist-2026-12-08`.
 
 library(openxlsx)
 
@@ -34,9 +36,9 @@ hdr_style <- createStyle(
 
 # Maroon header — marks the columns the network tool actually reads (case_id,
 # onset_date, age_group, gender, vaccination_status, case_status,
-# likely_index_case, primary_context_type). Blue (hdr_style) = fields collected
-# for the linelist but not used by the tool. Overlaid on the table header after
-# the sheet is written.
+# primary_context_type, likely_index_case). Blue (hdr_style) = helper columns
+# that support data entry but are not read by the tool. Overlaid on the table
+# header after the sheet is written.
 maroon_hdr_style <- createStyle(
   fontColour      = "#FFFFFF",
   fgFill          = "#800000",
@@ -70,21 +72,8 @@ section_style <- createStyle(
   textDecoration = "bold"
 )
 
-dup_style      <- createStyle(bgFill = "#FFD700", fontColour = "#000000")
 self_ref_style <- createStyle(bgFill = "#FFCCCC", fontColour = "#CC0000")
 blank_row_style <- createStyle(bgFill = "#ECECEC")   # greys a row until its UID is entered
-
-input_style <- createStyle(fgFill = "#FFF9C4", border = "Bottom", borderColour = "#CCCCCC")
-
-output_hdr_style <- createStyle(
-  fontColour     = "#FFFFFF",
-  fgFill         = "#27AE60",
-  textDecoration = "bold",
-  border         = "Bottom",
-  borderColour   = "#1E8449"
-)
-
-weekend_style <- createStyle(bgFill = "#E8E8E8", fontColour = "#999999")
 
 
 # ---- Workbook ---------------------------------------------------------------
@@ -183,15 +172,16 @@ addWorksheet(wb, "README", tabColour = "#E74C3C")
 setColWidths(wb, "README", cols = 1, widths = 90)
 
 readme_rows <- list(
-  list(style = title_style,   text = "MEASLES OUTBREAK LINELIST & DATA ENTRY TEMPLATE"),
+  list(style = title_style,   text = "MEASLES OUTBREAK NETWORK — DATA ENTRY TEMPLATE"),
   list(style = note_style,    text = ""),
 
   list(style = section_style, text = "PURPOSE OF THIS SPREADSHEET"),
-  list(style = note_style,    text = "This workbook is the main linelist for recording and reporting measles cases."),
-  list(style = note_style,    text = "It can be used on its own, or alongside a case management system, to manage cases"),
-  list(style = note_style,    text = "throughout an outbreak."),
-  list(style = note_style,    text = "The fields highlighted in MAROON can also be read by a network analysis tool, to"),
-  list(style = note_style,    text = "visualise the transmission pathways between cases and the places they visited."),
+  list(style = note_style,    text = "This workbook holds the case and place data that the network analysis tool reads"),
+  list(style = note_style,    text = "to visualise how cases and the places they visited are connected during a measles"),
+  list(style = note_style,    text = "outbreak. It is deliberately focused: it carries only the fields the tool uses,"),
+  list(style = note_style,    text = "plus a couple of helper columns to support data entry."),
+  list(style = note_style,    text = "If you also need a full case-management linelist (demographics, testing, outcomes),"),
+  list(style = note_style,    text = "keep that in your own system — this template is not intended to replace it."),
   list(style = note_style,    text = ""),
 
   list(style = section_style, text = "HOW TO USE THIS WORKBOOK"),
@@ -199,7 +189,7 @@ readme_rows <- list(
   list(style = note_style,    text = "see how the sheets fit together, then overwrite it with your own data."),
   list(style = note_style,    text = ""),
   list(style = note_style,    text = "Fill the sheets in this order:"),
-  list(style = note_style,    text = "1.  cases — one row per case (your main linelist)."),
+  list(style = note_style,    text = "1.  cases — one row per case."),
   list(style = note_style,    text = "2.  contexts — one row per place linked to the outbreak (school, household, etc.)."),
   list(style = note_style,    text = "3.  case_contexts — one row for each case-context link (who visited where)."),
   list(style = note_style,    text = "4.  visit_dates — one row per date a case visited a context."),
@@ -207,17 +197,17 @@ readme_rows <- list(
   list(style = note_style,    text = ""),
 
   list(style = section_style, text = "CASES SHEET"),
-  list(style = note_style,    text = "One row per case. This is your main linelist and can hold everything you need for"),
-  list(style = note_style,    text = "reporting and day-to-day case management."),
+  list(style = note_style,    text = "One row per case. Every column here (except the two light-blue helpers) is read"),
+  list(style = note_style,    text = "by the network tool, so the headers are MAROON."),
   list(style = note_style,    text = "•  case_id is an essential unique ID you enter yourself, in the form C-001, C-002 …"),
   list(style = note_style,    text = "   Each must be unique and follow the C-### pattern — a duplicate or wrong format turns red."),
   list(style = note_style,    text = "   The rest of a row is greyed out until you give it a case_id, so enter it first."),
-  list(style = note_style,    text = "The column headers are colour-coded:"),
-  list(style = note_style,    text = "•  MAROON headers are read by the network tool: case_id, age_group, gender, onset_date,"),
-  list(style = note_style,    text = "   case_status, vaccination_status, likely_index_case, primary_context_type."),
-  list(style = note_style,    text = "   Do not rename these — the upload matches them by name (case-sensitive)."),
-  list(style = note_style,    text = "•  DARK BLUE headers are for your linelist only and are ignored by the network tool."),
-  list(style = note_style,    text = "   Leave them blank if you only want the network views."),
+  list(style = note_style,    text = "•  onset_date is the symptom onset date. It drives the timeline and the two epi windows."),
+  list(style = note_style,    text = "•  age_group, gender, vaccination_status, case_status and primary_context_type are"),
+  list(style = note_style,    text = "   chosen from dropdowns (edit the options on the Dropdowns tab)."),
+  list(style = note_style,    text = "•  likely_index_case is the case_id of the person you believe infected this case"),
+  list(style = note_style,    text = "   (chosen from the list of case_ids already entered). Leave blank for the index case."),
+  list(style = note_style,    text = "Do not rename the headers — the upload matches them by name (case-sensitive)."),
   list(style = note_style,    text = ""),
 
   list(style = section_style, text = "CONTEXTS SHEET"),
@@ -231,7 +221,7 @@ readme_rows <- list(
 
   list(style = section_style, text = "CASE_CONTEXTS SHEET"),
   list(style = note_style,    text = "The bridging sheet: one row for each case-context link. It records which cases are"),
-  list(style = note_style,    text = "connected to which places, and drives the 'contexts' column back on the cases sheet."),
+  list(style = note_style,    text = "connected to which places."),
   list(style = note_style,    text = "•  case_id and context_id are chosen from dropdowns (only IDs already entered appear)."),
   list(style = note_style,    text = "•  exposure_relevance records your judgement of the link: Infectious period, Exposure"),
   list(style = note_style,    text = "   window, Both, Neither, or Unknown (use Unknown where the relevance has not yet been assessed)."),
@@ -244,36 +234,19 @@ readme_rows <- list(
   list(style = note_style,    text = ""),
 
   list(style = section_style, text = "RECORDS MANAGEMENT"),
-  list(style = note_style,    text = "Prefer not to delete cases from this list — keep a complete record. If a case is"),
-  list(style = note_style,    text = "ruled out or should leave active reporting, set its Status (on the cases sheet) to"),
-  list(style = note_style,    text = "'Discarded', which you can then filter out."),
   list(style = note_style,    text = "Enter records top-down without leaving empty rows in the middle: the ID dropdowns on"),
   list(style = note_style,    text = "the other sheets read the list from the top down and stop at the first empty row."),
-  list(style = note_style,    text = "You can sort and filter the sheet freely — the IDs are yours and won't change."),
+  list(style = note_style,    text = "You can sort and filter the cases and contexts sheets freely — the IDs are yours and"),
+  list(style = note_style,    text = "won't change."),
   list(style = note_style,    text = ""),
 
   list(style = section_style, text = "CALCULATED FIELDS (filled in automatically — do not type in these)"),
-  list(style = note_style,    text = "Some columns are worked out for you and are locked with light-blue shading:"),
-  list(style = note_style,    text = "•  age / age_group: worked out from date_of_birth and onset_date (or report_date if"),
-  list(style = note_style,    text = "   there is no onset date)."),
+  list(style = note_style,    text = "Two columns on the cases sheet are worked out for you and are locked with light-blue"),
+  list(style = note_style,    text = "shading:"),
   list(style = note_style,    text = "•  exposure_window: 21 to 7 days before onset_date (measles incubation default)."),
   list(style = note_style,    text = "•  infectious_period: 4 days before to 4 days after onset_date (measles default)."),
-  list(style = note_style,    text = "•  age / age_group only: exposure_window and infectious_period use fixed measles"),
-  list(style = note_style,    text = "   defaults; they do not follow the editable parameters inside the network tool."),
-  list(style = note_style,    text = "The 'contexts' column is set up separately — see the next section."),
-  list(style = note_style,    text = ""),
-
-  list(style = section_style, text = "CONTEXTS COLUMN — one-off setup (column AD on the cases sheet)"),
-  list(style = note_style,    text = "This column lists each case's linked context names (pulled from the case_contexts and"),
-  list(style = note_style,    text = "contexts sheets). It starts blank; set it up once after entering your data:"),
-  list(style = note_style,    text = "1.  Click cell AD2 on the cases sheet."),
-  list(style = note_style,    text = "2.  Paste the formula below into the formula bar."),
-  list(style = note_style,    text = "3.  Press Ctrl+Shift+Enter together (NOT just Enter). Excel shows it wrapped in { }."),
-  list(style = note_style,    text = "4.  Click AD2 again, copy it, select AD3 down to the last case, and paste."),
-  list(style = note_style,    text = ""),
-  list(style = note_style,    text = '=IF(A2="","",IFERROR(TEXTJOIN("; ",TRUE,IF(ISNUMBER(MATCH(A2&contexts!$A$2:$A$1001,case_contexts!$A$2:$A$2001&case_contexts!$B$2:$B$2001,0)),contexts!$B$2:$B$1001,"")),""))'),
-  list(style = note_style,    text = ""),
-  list(style = note_style,    text = "If you add more cases later, copy AD2 down over the new rows the same way."),
+  list(style = note_style,    text = "These use fixed measles defaults and are shown as a convenience; they do not follow the"),
+  list(style = note_style,    text = "editable parameters inside the network tool, which computes its own windows."),
   list(style = note_style,    text = ""),
 
   list(style = section_style, text = "DROPDOWN LISTS — how to edit the options (Dropdowns tab)"),
@@ -295,8 +268,7 @@ readme_rows <- list(
   list(style = section_style, text = "VALIDATION — what the cells check as you type"),
   list(style = note_style,    text = "•  case_id / context_id: should follow the pattern (C-### / Ctxt-###) and be unique in"),
   list(style = note_style,    text = "   the column; a duplicate or wrong-format ID is highlighted red so you can correct it."),
-  list(style = note_style,    text = "•  Dates (date_of_birth, onset_date, visit_date …): must be a valid date; text is rejected."),
-  list(style = note_style,    text = "•  CIMS_id: turns amber if the same value appears more than once."),
+  list(style = note_style,    text = "•  onset_date / visit_date: must be a valid date; text is rejected."),
   list(style = note_style,    text = "•  likely_index_case: turns red if set to the case's own ID."),
   list(style = note_style,    text = "•  Dropdown fields: must match a value from the relevant Dropdowns column."),
   list(style = note_style,    text = "•  case_id / context_id on case_contexts and visit_dates: choose from the dropdown —"),
@@ -326,51 +298,19 @@ for (i in seq_along(readme_rows)) {
 # Two columns are MAROON — "Setting Types" and "Case confidence" — because the
 # network tool also reads them: the ORDER of values in those two columns sets
 # the display order used in the tool. The rest are dark blue (workbook only).
-# There is no on-tab instructions column (B2.9) — full guidance is on the README
-# tab; the two tool-read headers carry a hover note.
+# Full guidance is on the README tab; the two tool-read headers carry a hover note.
 
 addWorksheet(wb, "Dropdowns", tabColour = "#E67E22")
 
-# ONS 2021 census 18+1 ethnicity categories. Defined here (used both by the
-# Ethnicity dropdown list below and by the demo data further down).
-ons_ethnicity <- c(
-  "White: English, Welsh, Scottish, Northern Irish or British",
-  "White: Irish",
-  "White: Gypsy or Irish Traveller",
-  "White: Roma",
-  "White: Other White",
-  "Mixed: White and Black Caribbean",
-  "Mixed: White and Black African",
-  "Mixed: White and Asian",
-  "Mixed: Other Mixed",
-  "Asian: Indian",
-  "Asian: Pakistani",
-  "Asian: Bangladeshi",
-  "Asian: Chinese",
-  "Asian: Other Asian",
-  "Black: African",
-  "Black: Caribbean",
-  "Black: Other Black",
-  "Other: Arab",
-  "Other: Any other ethnic group"
-)
-
 # Column order on the Dropdowns tab. The two tool-read lists come first (A, B).
 dropdown_lists <- list(
-  "Setting Types"                   = c("School", "Household", "Healthcare", "Community",
-                                        "Workplace", "Childcare", "Place of worship", "Transport"),
-  "Case confidence"                 = c("Confirmed", "Probable", "Possible"),
-  "Gender"                          = c("Male", "Female", "Other", "Unknown"),
-  "Ethnicity"                       = ons_ethnicity,
-  "Confirmation test result"        = c("Saliva IgM positive", "Saliva IgM negative",
-                                        "Serum IgM positive", "Serum IgM negative",
-                                        "PCR positive", "PCR negative", "Not tested", "Pending"),
-  "Vaccination status"              = c("Unvaccinated", "1 dose", "2 doses", "Unknown"),
-  "Vaccination confirmation method" = c("CHIS", "GP", "Occupational Health",
-                                        "Parent/guardian", "Other", "Unknown"),
-  "Travel history"                  = c("Yes", "No", "Unknown"),
-  "Probable epi link"               = c("Yes", "No", "Unknown"),
-  "Status"                          = c("Open", "Closed", "Discarded")
+  "Setting Types"      = c("School", "Household", "Healthcare", "Community",
+                           "Workplace", "Childcare", "Place of worship", "Transport"),
+  "Case confidence"    = c("Confirmed", "Probable", "Possible"),
+  "Gender"             = c("Male", "Female", "Other", "Unknown"),
+  "Vaccination status" = c("Unvaccinated", "1 dose", "2 doses", "Unknown"),
+  "Age groups"         = c("<1 year", "1–4 years", "5–17 years",
+                           "18–29 years", "30–49 years", "50+ years")
 )
 
 # Headers the network tool reads (maroon + hover note); all others dark blue.
@@ -398,7 +338,7 @@ writeComment(wb, "Dropdowns", col = 1, row = 1, comment = tool_note)
 writeComment(wb, "Dropdowns", col = 2, row = 1, comment = tool_note)
 
 setColWidths(wb, "Dropdowns", cols = seq_along(dropdown_lists),
-             widths = c(28, 16, 12, 62, 26, 18, 30, 14, 16, 12))
+             widths = c(28, 16, 12, 18, 14))
 
 
 # ---- Dummy data (fictional 20-case measles outbreak) ------------------------
@@ -413,83 +353,53 @@ onset_dates <- as.Date(c(
   "2026-04-07","2026-04-08","2026-04-10","2026-04-12","2026-04-15"
 ))
 
-cases_d <- data.frame(
-  case_id            = paste0("C-", formatC(1:20, width = 3, flag = "0")),
-  CIMS_id            = paste0("CIMS-", formatC(1:20, width = 4, flag = "0")),
-  forename           = c("Sophie","Liam","Emma","Noah","Olivia","Jack","Amelia",
-                         "Harry","Isla","George","Poppy","Charlie","Grace","Oscar",
-                         "Freya","Alfie","Millie","Ethan","Chloe","William"),
-  surname            = c("Barker","Patel","Johnson","Williams","Ahmed","Thompson",
-                         "Davies","Evans","Wilson","Clarke","Roberts","Walker",
-                         "Wright","Hill","Green","Scott","Baker","Mitchell",
-                         "Turner","Collins"),
-  date_of_birth      = as.Date(c(
-    "2017-06-15","2017-03-22","2019-08-10","2016-11-05","1985-04-20",
-    "2021-02-14","2021-09-30","1978-07-08","2017-05-17","1985-03-11",
-    "1990-08-25","2011-12-01","2018-04-03","2016-07-19","2022-01-10",
-    "2016-09-28","2021-11-22","1980-05-13","1992-10-07","2015-02-28"
-  )),
-  age                = rep("", 20),
-  age_group          = rep("", 20),
-  gender             = c("Female","Male","Female","Male","Female","Male","Female",
-                         "Male","Female","Male","Female","Male","Female","Male",
-                         "Female","Male","Female","Male","Female","Male"),
-  postcode           = c("SW1A 1AA","E1 6RF","SW1A 1AA","W1A 0AX","SE1 7PB",
-                         "EC1A 1BB","WC2N 5DU","NW1 4NP","SW1A 1AA","E1 6RF",
-                         "N7 8DG","SE5 0HW","SW1A 1AA","W1A 0AX","EC1A 1BB",
-                         "WC2N 5DU","NW1 4NP","SW3 4SX","E14 5AB","N7 8DG"),
-  case_status        = c("Confirmed","Confirmed","Confirmed","Confirmed","Confirmed",
-                         "Confirmed","Probable","Confirmed","Confirmed","Confirmed",
-                         "Probable","Confirmed","Confirmed","Probable","Confirmed",
-                         "Probable","Confirmed","Possible","Confirmed","Probable"),
-  onset_date         = onset_dates,
-  vaccination_status = c("Unvaccinated","Unvaccinated","Unvaccinated","1 dose",
-                         "Unvaccinated","Unvaccinated","Unvaccinated","Unvaccinated",
-                         "1 dose","2 doses","Unvaccinated","Unvaccinated","1 dose",
-                         "Unvaccinated","Unvaccinated","1 dose","Unvaccinated",
-                         "Unvaccinated","Unvaccinated","1 dose"),
-  likely_index_case  = c("","C-001","C-001","C-001","C-002",
-                         "C-001","C-005","C-001","C-001","C-002",
-                         "C-005","C-005","C-009","C-004","C-006",
-                         "C-012","C-009","C-008","C-011","C-007"),
-  contexts           = rep("", 20),
-  stringsAsFactors   = FALSE
-)
+# Dates of birth are kept locally only to derive a realistic age_group for the
+# demo. date_of_birth is NOT a column in this simplified template — age_group is
+# entered directly from a dropdown.
+dob_demo <- as.Date(c(
+  "2017-06-15","2017-03-22","2019-08-10","2016-11-05","1985-04-20",
+  "2021-02-14","2021-09-30","1978-07-08","2017-05-17","1985-03-11",
+  "1990-08-25","2011-12-01","2018-04-03","2016-07-19","2022-01-10",
+  "2016-09-28","2021-11-22","1980-05-13","1992-10-07","2015-02-28"
+))
 
-# Additional linelist fields (external collection — not read by the network tool,
-# except primary_context_type which is stored-only for now). Derived from the
-# existing case attributes where sensible so the demo stays internally consistent.
-cases_d$ethnicity       <- ons_ethnicity[c(1,10,5,1,11,15,2,1,8,1,18,12,1,16,7,13,1,5,10,1)]
-cases_d$utla            <- c("Westminster","Tower Hamlets","Westminster","Camden",
-                             "Southwark","Islington","Camden","Camden","Westminster",
-                             "Tower Hamlets","Islington","Southwark","Westminster",
-                             "Camden","Islington","Camden","Camden",
-                             "Kensington and Chelsea","Tower Hamlets","Islington")
-cases_d$report_date     <- onset_dates + 5
-cases_d$date_of_rash    <- onset_dates + 3
-cases_d$exposure_window   <- rep("", 20)   # formula column
-cases_d$infectious_period <- rep("", 20)   # formula column
-cases_d$genotype        <- rep(c("B3", "D8"), length.out = 20)
-cases_d$confirmation_test_result <- ifelse(
-  cases_d$case_status == "Confirmed", "Saliva IgM positive",
-  ifelse(cases_d$case_status == "Probable", "Not tested", "Pending"))
-cases_d$vaccination_confirmation_method <- ifelse(
-  cases_d$vaccination_status == "Unknown", "Unknown",
-  ifelse(cases_d$vaccination_status == "Unvaccinated", "Parent/guardian", "GP"))
-cases_d$vaccination_notes <- rep("", 20)
-cases_d$travel_history  <- rep("No", 20)
-cases_d$travel_history[c(5, 12, 18)] <- "Yes"
-cases_d$travel_history_details <- rep("", 20)
-cases_d$travel_history_details[c(5, 12, 18)] <- c(
-  "Recent travel to Romania", "Recent travel to Italy",
-  "Visited France 10 days before onset")
-cases_d$probable_epi_link <- ifelse(cases_d$likely_index_case == "", "Unknown", "Yes")
-cases_d$total_contacts    <- c(24,18,31,12,40,8,15,22,19,27,11,33,16,20,9,14,28,7,21,17)
-cases_d$vulnerable_contacts <- c(2,1,3,0,5,1,0,2,1,3,0,4,1,2,0,1,3,0,2,1)
-cases_d$primary_context_type <- rep("", 20)   # filled below from case_contexts
-cases_d$status          <- c(rep("Closed", 15), rep("Open", 5))
-cases_d$date_closed     <- onset_dates + 21
-cases_d$date_closed[cases_d$status == "Open"] <- as.Date(NA)
+# UKHSA reporting bands from completed years at onset.
+age_band <- function(a) {
+  if (a < 1)       "<1 year"
+  else if (a < 5)  "1–4 years"
+  else if (a < 18) "5–17 years"
+  else if (a < 30) "18–29 years"
+  else if (a < 50) "30–49 years"
+  else             "50+ years"
+}
+age_at_onset <- floor(as.numeric(onset_dates - dob_demo) / 365.25)
+age_group_demo <- vapply(age_at_onset, age_band, character(1))
+
+cases_d <- data.frame(
+  case_id              = paste0("C-", formatC(1:20, width = 3, flag = "0")),
+  onset_date           = onset_dates,
+  age_group            = age_group_demo,
+  gender               = c("Female","Male","Female","Male","Female","Male","Female",
+                           "Male","Female","Male","Female","Male","Female","Male",
+                           "Female","Male","Female","Male","Female","Male"),
+  vaccination_status   = c("Unvaccinated","Unvaccinated","Unvaccinated","1 dose",
+                           "Unvaccinated","Unvaccinated","Unvaccinated","Unvaccinated",
+                           "1 dose","2 doses","Unvaccinated","Unvaccinated","1 dose",
+                           "Unvaccinated","Unvaccinated","1 dose","Unvaccinated",
+                           "Unvaccinated","Unvaccinated","1 dose"),
+  case_status          = c("Confirmed","Confirmed","Confirmed","Confirmed","Confirmed",
+                           "Confirmed","Probable","Confirmed","Confirmed","Confirmed",
+                           "Probable","Confirmed","Confirmed","Probable","Confirmed",
+                           "Probable","Confirmed","Possible","Confirmed","Probable"),
+  primary_context_type = rep("", 20),   # filled below from case_contexts
+  likely_index_case    = c("","C-001","C-001","C-001","C-002",
+                           "C-001","C-005","C-001","C-001","C-002",
+                           "C-005","C-005","C-009","C-004","C-006",
+                           "C-012","C-009","C-008","C-011","C-007"),
+  exposure_window      = rep("", 20),   # formula column
+  infectious_period    = rep("", 20),   # formula column
+  stringsAsFactors     = FALSE
+)
 
 contexts_d <- data.frame(
   context_id   = paste0("Ctxt-", formatC(1:15, width = 3, flag = "0")),
@@ -635,165 +545,84 @@ cases_d$primary_context_type <- vapply(demo_ids, function(cid) {
   contexts_d$context_type[n]
 }, character(1), USE.NAMES = FALSE)
 
-# Final cases column order — logical linelist flow (see docs/amendments.md).
-cases_col_order <- c(
-  "case_id", "CIMS_id", "forename", "surname", "date_of_birth", "age",
-  "age_group", "gender", "ethnicity", "postcode", "utla", "report_date",
-  "onset_date", "date_of_rash", "exposure_window", "infectious_period",
-  "case_status", "genotype", "confirmation_test_result", "vaccination_status",
-  "vaccination_confirmation_method", "vaccination_notes", "travel_history",
-  "travel_history_details", "likely_index_case", "probable_epi_link",
-  "total_contacts", "vulnerable_contacts", "primary_context_type", "contexts",
-  "status", "date_closed")
-cases_d <- cases_d[, cases_col_order]
-
 
 # ---- cases ------------------------------------------------------------------
-# 32-column linelist in logical case-management order. Header colour marks
-# whether the network tool reads the column (maroon) or it is external
-# collection only (blue). Column letters below drive the formulas.
-#   A  case_id                 — MAROON, manual UID (C-001…), pattern+unique validated
-#   B  CIMS_id                 — manual; amber highlight on duplicate
-#   C  forename                — free text
-#   D  surname                 — free text
-#   E  date_of_birth           — date; drives age
-#   F  age                     — formula DATEDIF(DOB, onset_date | report_date), locked
-#   G  age_group               — MAROON, formula (UKHSA bands), locked
-#   H  gender                  — MAROON, dropdown
-#   I  ethnicity               — dropdown (ONS list on the Dropdowns tab)
-#   J  postcode                — free text
-#   K  utla                    — free text
-#   L  report_date             — date
-#   M  onset_date              — MAROON, date; drives age and epi windows
-#   N  date_of_rash            — date
-#   O  exposure_window         — formula range from onset (−21 to −7), locked
-#   P  infectious_period       — formula range from onset (−4 to +4), locked
-#   Q  case_status             — MAROON, dropdown (shown as "Case confidence")
-#   R  genotype                — free text
-#   S  confirmation_test_result — dropdown
-#   T  vaccination_status      — MAROON, dropdown
-#   U  vaccination_confirmation_method — dropdown
-#   V  vaccination_notes       — free text
-#   W  travel_history          — dropdown (Yes/No/Unknown)
-#   X  travel_history_details  — free text
-#   Y  likely_index_case       — MAROON, dropdown: any case_id in this table
-#   Z  probable_epi_link       — dropdown (Yes/No/Unknown)
-#   AA total_contacts          — whole number
-#   AB vulnerable_contacts     — whole number
-#   AC primary_context_type    — MAROON, dropdown (Dropdowns Setting Types); stored, not yet used
-#   AD contexts                — formula: semi-colon list of linked context names, locked
-#   AE status                  — dropdown (Open/Closed/Discarded)
-#   AF date_closed             — date
+# Simplified 10-column sheet (ADR-008): the 8 fields the network tool reads,
+# plus two locked epi-window helper columns. All read columns have MAROON
+# headers. Column letters below drive the formulas and conditional formatting.
+#   A  case_id              — MAROON, manual UID (C-001…), pattern+unique validated
+#   B  onset_date           — MAROON, date; drives the timeline and both epi windows
+#   C  age_group            — MAROON, dropdown (UKHSA bands on the Dropdowns tab)
+#   D  gender               — MAROON, dropdown
+#   E  vaccination_status   — MAROON, dropdown
+#   F  case_status          — MAROON, dropdown (shown as "Case confidence")
+#   G  primary_context_type — MAROON, dropdown (Dropdowns Setting Types); stored, not yet used
+#   H  likely_index_case    — MAROON, dropdown: any case_id in this table
+#   I  exposure_window      — helper formula range from onset (−21 to −7), locked
+#   J  infectious_period    — helper formula range from onset (−4 to +4), locked
 
 add_sheet(
   wb, "cases",
   headers     = names(cases_d),
   example     = as.list(cases_d[1, ]),
-  col_widths  = c(10, 14, 14, 14, 16, 8, 14, 12, 42, 12, 18, 14, 14, 14, 26, 26,
-                  14, 12, 22, 18, 26, 20, 14, 28, 16, 16, 14, 18, 20, 40, 10, 14),
+  col_widths  = c(10, 14, 14, 12, 18, 16, 22, 16, 26, 26),
   nrows       = 1000,
   has_example = FALSE,
-  date_cols   = c(5, 12, 13, 14, 32),
+  date_cols   = 2,
   dropdowns   = list(
-    list(col = 8,  formula = "OFFSET(Dropdowns!$C$2,0,0,COUNTA(Dropdowns!$C$2:$C$100),1)"),
-    list(col = 9,  formula = "OFFSET(Dropdowns!$D$2,0,0,COUNTA(Dropdowns!$D$2:$D$100),1)"),
-    list(col = 17, formula = "OFFSET(Dropdowns!$B$2,0,0,COUNTA(Dropdowns!$B$2:$B$100),1)"),
-    list(col = 19, formula = "OFFSET(Dropdowns!$E$2,0,0,COUNTA(Dropdowns!$E$2:$E$100),1)"),
-    list(col = 20, formula = "OFFSET(Dropdowns!$F$2,0,0,COUNTA(Dropdowns!$F$2:$F$100),1)"),
-    list(col = 21, formula = "OFFSET(Dropdowns!$G$2,0,0,COUNTA(Dropdowns!$G$2:$G$100),1)"),
-    list(col = 23, formula = "OFFSET(Dropdowns!$H$2,0,0,COUNTA(Dropdowns!$H$2:$H$100),1)"),
-    list(col = 25, formula = 'OFFSET(cases!$A$2,0,0,COUNTIF(cases!$A$2:$A$1001,"?*"),1)'),
-    list(col = 26, formula = "OFFSET(Dropdowns!$I$2,0,0,COUNTA(Dropdowns!$I$2:$I$100),1)"),
-    list(col = 29, formula = "OFFSET(Dropdowns!$A$2,0,0,COUNTA(Dropdowns!$A$2:$A$100),1)"),
-    list(col = 31, formula = "OFFSET(Dropdowns!$J$2,0,0,COUNTA(Dropdowns!$J$2:$J$100),1)")
+    list(col = 3, formula = "OFFSET(Dropdowns!$E$2,0,0,COUNTA(Dropdowns!$E$2:$E$100),1)"),
+    list(col = 4, formula = "OFFSET(Dropdowns!$C$2,0,0,COUNTA(Dropdowns!$C$2:$C$100),1)"),
+    list(col = 5, formula = "OFFSET(Dropdowns!$D$2,0,0,COUNTA(Dropdowns!$D$2:$D$100),1)"),
+    list(col = 6, formula = "OFFSET(Dropdowns!$B$2,0,0,COUNTA(Dropdowns!$B$2:$B$100),1)"),
+    list(col = 7, formula = "OFFSET(Dropdowns!$A$2,0,0,COUNTA(Dropdowns!$A$2:$A$100),1)"),
+    list(col = 8, formula = 'OFFSET(cases!$A$2,0,0,COUNTIF(cases!$A$2:$A$1001,"?*"),1)')
   ),
   validations = list(
-    list(col = 5,  type = "date", operator = "between",
-         value = as.Date(c("1900-01-01", "2100-01-01"))),
-    list(col = 12, type = "date", operator = "between",
-         value = as.Date(c("2000-01-01", "2100-01-01"))),
-    list(col = 13, type = "date", operator = "between",
-         value = as.Date(c("2000-01-01", "2100-01-01"))),
-    list(col = 14, type = "date", operator = "between",
-         value = as.Date(c("2000-01-01", "2100-01-01"))),
-    list(col = 32, type = "date", operator = "between",
-         value = as.Date(c("2000-01-01", "2100-01-01"))),
-    list(col = 27, type = "whole", operator = "greaterThanOrEqual", value = 0),
-    list(col = 28, type = "whole", operator = "greaterThanOrEqual", value = 0)
+    list(col = 2, type = "date", operator = "between",
+         value = as.Date(c("2000-01-01", "2100-01-01")))
   )
 )
 # Write remaining 19 cases (row 2 already written via example above)
 writeData(wb, "cases", cases_d[-1, ], startRow = 3, startCol = 1, colNames = FALSE)
 
-# Maroon headers — columns the network tool reads
+# Maroon headers — the columns the network tool reads (A–H)
 addStyle(wb, "cases", maroon_hdr_style,
-         rows = 1, cols = c(1, 7, 8, 13, 17, 20, 25, 29),
+         rows = 1, cols = 1:8,
          gridExpand = TRUE, stack = TRUE)
 
 # case_id (A) is a manually-entered unique ID (ADR-007) — no formula. Pattern
 # and uniqueness are flagged by conditional formatting (openxlsx has no custom
 # data validation); a row is greyed out until its ID is entered (see below).
 
-# age (F): whole years from date_of_birth (E) to onset_date (M); when onset is
-# blank it falls back to report_date (L), which is always known. Needs dob plus
-# at least one of onset/report.
-age_formulas <- paste0(
-  'IF(AND(E', 2:1001, '<>"",OR(M', 2:1001, '<>"",L', 2:1001, '<>"")),',
-  'IFERROR(DATEDIF(E', 2:1001, ',IF(M', 2:1001, '<>"",M', 2:1001, ',L', 2:1001, '),"Y"),"err"),"")'
-)
-writeFormula(wb, "cases", age_formulas, startRow = 2, startCol = 6)
-
-# age_group (G): UKHSA reporting bands derived from age (F)
-# Bands: <1 year | 1-4 | 5-17 | 18-29 | 30-49 | 50+
-age_group_formulas <- paste0(
-  'IF(F', 2:1001, '="","",IF(F', 2:1001, '<1,"<1 year",IF(F', 2:1001,
-  '<5,"1–4 years",IF(F', 2:1001, '<18,"5–17 years",IF(F', 2:1001,
-  '<30,"18–29 years",IF(F', 2:1001, '<50,"30–49 years","50+ years"))))))'
-)
-writeFormula(wb, "cases", age_group_formulas, startRow = 2, startCol = 7)
-
-# exposure_window (O): date range from onset_date (M) — inc period 21 to 7 days
+# exposure_window (I): date range from onset_date (B) — inc period 21 to 7 days
 # before onset. Text so it reads as a range; uses the fixed measles defaults.
 exp_formulas <- paste0(
-  'IF(M', 2:1001, '="","",TEXT(M', 2:1001, '-21,"DD/MM/YYYY")&" – "&TEXT(M',
+  'IF(B', 2:1001, '="","",TEXT(B', 2:1001, '-21,"DD/MM/YYYY")&" – "&TEXT(B',
   2:1001, '-7,"DD/MM/YYYY"))'
 )
-writeFormula(wb, "cases", exp_formulas, startRow = 2, startCol = 15)
+writeFormula(wb, "cases", exp_formulas, startRow = 2, startCol = 9)
 
-# infectious_period (P): date range from onset_date (M) — 4 days before to 4
+# infectious_period (J): date range from onset_date (B) — 4 days before to 4
 # days after onset (fixed measles defaults).
 inf_formulas <- paste0(
-  'IF(M', 2:1001, '="","",TEXT(M', 2:1001, '-4,"DD/MM/YYYY")&" – "&TEXT(M',
+  'IF(B', 2:1001, '="","",TEXT(B', 2:1001, '-4,"DD/MM/YYYY")&" – "&TEXT(B',
   2:1001, '+4,"DD/MM/YYYY"))'
 )
-writeFormula(wb, "cases", inf_formulas, startRow = 2, startCol = 16)
+writeFormula(wb, "cases", inf_formulas, startRow = 2, startCol = 10)
 
-# contexts (col AD, 30): semi-colon list of the context names linked to each
-# case, resolved through the case_contexts bridging table.
-#
-# NOT written here. Two auto-fill attempts failed in the generated file: the
-# array TEXTJOIN(IF) version needs Ctrl+Shift+Enter and openxlsx does not write
-# the array flag reliably (came out blank), and an AGGREGATE rewrite also came
-# out blank. The reliable route is manual: the user pastes the CSE formula into
-# AD2 with Ctrl+Shift+Enter and copies it down (confirmed working). The formula
-# and steps are in the README tab. Column AD is left blank, locked and blue.
-# The app does not depend on this column (it derives context links from the
-# case_contexts sheet directly), so a blank AD does not affect the network tool.
-
-# Locked (blue): formula columns — never edited
-# age (6), age_group (7), exposure_window (15), infectious_period (16), contexts (30)
+# Locked (blue): the two helper formula columns — never edited
+# exposure_window (9), infectious_period (10)
 addStyle(wb, "cases", locked_style,
-         rows = 2:1001, cols = c(6, 7, 15, 16, 30), gridExpand = TRUE, stack = TRUE)
+         rows = 2:1001, cols = c(9, 10), gridExpand = TRUE, stack = TRUE)
 
-# Unlocked: all editable columns (now includes case_id, col 1 — manual UID)
+# Unlocked: all editable columns (includes case_id, col 1 — manual UID)
 addStyle(wb, "cases", unlocked_style,
-         rows = 2:1001,
-         cols = c(1:5, 8:14, 17:29, 31, 32), gridExpand = TRUE, stack = TRUE)
+         rows = 2:1001, cols = 1:8, gridExpand = TRUE, stack = TRUE)
 
 # Grey out the rest of a row until its case_id (col A) is entered — prompts the
 # user to fill the essential UID first (ADR-007).
 conditionalFormatting(wb, "cases",
-                      cols  = 2:32,
+                      cols  = 2:10,
                       rows  = 2:1001,
                       type  = "expression",
                       rule  = '$A2=""',
@@ -809,26 +638,18 @@ conditionalFormatting(wb, "cases",
                       rule  = 'AND(LEN($A2)>0,OR(COUNTIF($A$2:$A$1001,$A2)>1,NOT(AND(LEFT($A2,2)="C-",LEN($A2)>=5,ISNUMBER(VALUE(MID($A2,3,20)))))))',
                       style = self_ref_style)
 
-# Amber highlight on CIMS_id (col B) if the value appears more than once
-conditionalFormatting(wb, "cases",
-                      cols  = 2,
-                      rows  = 2:1001,
-                      type  = "expression",
-                      rule  = "COUNTIF($B$2:$B$1001,B2)>1",
-                      style = dup_style)
-
-# Red highlight on likely_index_case (col Y) if it matches the case's own case_id.
+# Red highlight on likely_index_case (col H) if it matches the case's own case_id.
 # LEN()>0 used instead of <>"" because openxlsx may not XML-escape <> in CF rules.
 conditionalFormatting(wb, "cases",
-                      cols  = 25,
+                      cols  = 8,
                       rows  = 2:1001,
                       type  = "expression",
-                      rule  = "AND(LEN($Y2)>0,$Y2=$A2)",
+                      rule  = "AND(LEN($H2)>0,$H2=$A2)",
                       style = self_ref_style)
 
 # Protection: formula columns stay locked, but row/column resizing, sorting and
 # filtering are allowed. Sorting is safe now IDs are manual (ADR-007) rather than
-# row-position based. Row-deletion stays blocked (keeps the linelist gap-free,
+# row-position based. Row-deletion stays blocked (keeps the list gap-free,
 # which the ID dropdowns rely on).
 protectWorksheet(wb, "cases", protect = TRUE,
                  lockSelectingLockedCells = FALSE,
@@ -838,14 +659,13 @@ protectWorksheet(wb, "cases", protect = TRUE,
                  lockAutoFilter           = FALSE,
                  lockSorting              = FALSE)
 
-# Freeze the header row and the case_id column so both stay visible when scrolling
-# a wide, sortable linelist (overrides the header-only freeze from add_sheet).
+# Freeze the header row and the case_id column so both stay visible when scrolling.
 freezePane(wb, "cases", firstActiveRow = 2, firstActiveCol = 2)
 
 
 # ---- contexts ---------------------------------------------------------------
 # context_id (col 1) is a manually-entered unique ID (ADR-007), pattern Ctxt-###.
-# context_type validated against ContextTypes named range in the Dropdowns tab.
+# context_type validated against the Setting Types list on the Dropdowns tab.
 
 add_sheet(
   wb, "contexts",
@@ -894,8 +714,8 @@ protectWorksheet(wb, "contexts", protect = TRUE,
 
 # ---- case_contexts ----------------------------------------------------------
 # exposure_relevance: practitioner judgement on each case-context link —
-# Infectious period, Exposure window, Both, or Neither.
-# Replaces the previously derived visit_relevance; the app reads this directly.
+# Infectious period, Exposure window, Both, Neither, or Unknown.
+# The app reads this directly (it is not derived from visit dates).
 
 add_sheet(
   wb, "case_contexts",
@@ -942,7 +762,7 @@ writeData(wb, "visit_dates", visit_dates_d[-1, ], startRow = 3, startCol = 1, co
 # ContextTypes is the key operational named range — used by the contexts
 # sheet to validate context_type entries against the Dropdowns tab.
 
-createNamedRegion(wb, sheet = "cases",         rows = 1:1001, cols = 1:32, name = "CasesRange")
+createNamedRegion(wb, sheet = "cases",         rows = 1:1001, cols = 1:10, name = "CasesRange")
 createNamedRegion(wb, sheet = "contexts",      rows = 1:1001, cols = 1:4,  name = "ContextsRange")
 createNamedRegion(wb, sheet = "case_contexts", rows = 1:2001, cols = 1:3,  name = "CaseContextsRange")
 createNamedRegion(wb, sheet = "visit_dates",   rows = 1:2001, cols = 1:3,  name = "VisitDatesRange")

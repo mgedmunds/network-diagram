@@ -7,46 +7,24 @@ For the entity-relationship diagram see `docs/erd.svg` (auto-generated when the 
 
 ## cases
 
-One row per case. The two required fields are `case_id` and `onset_date`; all others are optional but recommended. Fields marked *(derived)* are auto-calculated in the Excel template and should not be typed manually.
+One row per case. The two required fields are `case_id` and `onset_date`; all others are optional but recommended.
 
-The `cases` sheet doubles as a working linelist. Columns are listed below in template order. **Tool?** = Yes means the network tool reads the field (maroon header in the template); No means it is collected for the linelist but not used by the tool (dark blue header).
+**Simplified template (ADR-008).** The `cases` sheet carries only the fields the network tool reads, plus two calculated epi-window helpers — 10 columns in total. The earlier 32-column working-linelist version (demographics, testing, outcomes, case-management fields) is **retained in git at tag `full-linelist-2026-12-08`**; those external-only fields are no longer in the current template. **Tool?** = Yes means the network tool reads the field (maroon header); No marks a data-entry helper (light-blue, locked column).
 
 Every categorical field takes its dropdown options from a column on the **Dropdowns** tab (one editable list per field), so the allowed values can be edited per outbreak. Two of those lists — `Setting Types` (→ `context_type` / `primary_context_type`) and `Case confidence` (→ `case_status`) — are also read by the tool: the order of their values sets the display order of those categories in the app, and are marked with maroon headers on the Dropdowns tab.
 
 | Field | Type | Key | Required | Tool? | Description |
 |---|---|---|---|---|---|
 | `case_id` | character | PK | Yes | Yes | Unique case identifier, **manually entered** (ADR-007), pattern `C-001`, `C-002` … Duplicate or wrong-format IDs are flagged red by conditional formatting (openxlsx has no custom validation). Join key across all tables. |
-| `CIMS_id` | character | — | No | No | Reference number from CIMS or equivalent national surveillance system. Must be unique; template highlights duplicates in amber. |
-| `forename` | character | — | No | No | Case forename. |
-| `surname` | character | — | No | No | Case surname. |
-| `date_of_birth` | date | — | No | No | Date of birth. Used to calculate age at onset. Format: DD/MM/YYYY in template. |
-| `age` | integer | — | No | No | *(derived)* Age in whole years at onset. Auto-calculated in template from `date_of_birth` and `onset_date`; when `onset_date` is blank it falls back to `report_date` (which is always known), so age still computes for cases without a recorded onset. Do not type manually. |
-| `age_group` | character | — | No | Yes | *(derived)* UKHSA age band from `age`: `<1 year`, `1–4 years`, `5–17 years`, `18–29 years`, `30–49 years`, `50+ years`. Auto-calculated in template. |
-| `gender` | character | — | No | Yes | Values: `Male`, `Female`, `Other`, `Unknown`. |
-| `ethnicity` | character | — | No | No | ONS 2021 census category. Dropdown sourced from the Ethnicity list on the Dropdowns tab. |
-| `postcode` | character | — | No | No | UK postcode. Free text; no format enforcement. |
-| `utla` | character | — | No | No | Upper-tier local authority. Free text. |
-| `report_date` | date | — | No | No | Date the case was reported/notified. Format: DD/MM/YYYY. |
 | `onset_date` | date | — | Yes | Yes | Symptom onset date. Drives the time slider and timeline, and is the reference point for the infectious period and exposure window. Format: DD/MM/YYYY in template. |
-| `date_of_rash` | date | — | No | No | Date of rash onset. Format: DD/MM/YYYY. |
-| `exposure_window` | character | — | No | No | *(derived)* Date range 21 to 7 days before `onset_date` (measles incubation default). Auto-calculated text range in template; uses fixed defaults (does not follow the app's editable parameters). |
-| `infectious_period` | character | — | No | No | *(derived)* Date range 4 days before to 4 days after `onset_date` (measles default). Auto-calculated text range in template; uses fixed defaults. |
-| `case_status` | character | — | No | Yes | Case confidence — how firmly the case is classified. Values: `Confirmed`, `Probable`, `Possible`. Displayed in the UI as "Case confidence"; field name remains `case_status`. |
-| `genotype` | character | — | No | No | Measles genotype (e.g. `B3`, `D8`). Free text. |
-| `confirmation_test_result` | character | — | No | No | Values: `Saliva IgM positive`, `Saliva IgM negative`, `Serum IgM positive`, `Serum IgM negative`, `PCR positive`, `PCR negative`, `Not tested`, `Pending`. |
-| `vaccination_status` | character | — | No | Yes | Measles vaccination history at time of illness. Values: `Unvaccinated`, `1 dose`, `2 doses`, `Unknown`. |
-| `vaccination_confirmation_method` | character | — | No | No | How vaccination status was confirmed. Values: `CHIS`, `GP`, `Occupational Health`, `Parent/guardian`, `Other`, `Unknown`. |
-| `vaccination_notes` | character | — | No | No | Free-text notes on vaccination history. |
-| `travel_history` | character | — | No | No | Any relevant travel. Values: `Yes`, `No`, `Unknown`. |
-| `travel_history_details` | character | — | No | No | Free-text detail where `travel_history` is Yes. |
-| `likely_index_case` | character | FK | No | Yes | `case_id` of the case recorded as the likely source of infection for this case. Self-reference → `cases.case_id`. Drives the arrows in the "Who infected whom" view; one source per case. Template highlights it red if set to the case's own ID. |
-| `probable_epi_link` | character | — | No | No | Whether a probable epidemiological link to another case is known. Values: `Yes`, `No`, `Unknown`. |
-| `total_contacts` | integer | — | No | No | Number of contacts identified for the case. Whole number ≥ 0. |
-| `vulnerable_contacts` | integer | — | No | No | Number of those contacts who are clinically vulnerable. Whole number ≥ 0. |
+| `age_group` | character | — | No | Yes | UKHSA age band, chosen from a dropdown (Age groups list on the Dropdowns tab): `<1 year`, `1–4 years`, `5–17 years`, `18–29 years`, `30–49 years`, `50+ years`. Entered directly — the simplified template no longer derives it from a date of birth. |
+| `gender` | character | — | No | Yes | Values: `Male`, `Female`, `Other`, `Unknown`. Dropdown. |
+| `vaccination_status` | character | — | No | Yes | Measles vaccination history at time of illness. Values: `Unvaccinated`, `1 dose`, `2 doses`, `Unknown`. Dropdown. |
+| `case_status` | character | — | No | Yes | Case confidence — how firmly the case is classified. Values: `Confirmed`, `Probable`, `Possible`. Displayed in the UI as "Case confidence"; field name remains `case_status`. Dropdown. |
 | `primary_context_type` | character | — | No | Yes | The context type most associated with the case (e.g. `School`, `Household`). Dropdown from the Dropdowns tab (Setting Types list). Read from the workbook and stored on `cases`, but not yet used by any view ("store only"). |
-| `contexts` | character | — | No | No | *(derived)* Semi-colon list of context names linked to the case in `case_contexts`. Column AD starts blank; the user pastes a CSE (`Ctrl+Shift+Enter`) `TEXTJOIN`/`MATCH` formula into AD2 once and copies down (steps + formula on the README tab). Auto-fill was abandoned — openxlsx cannot reliably write array formulas. Not used by the app (it derives links from `case_contexts` directly). |
-| `status` | character | — | No | No | Case management status. Values: `Open`, `Closed`, `Discarded`. Set to `Discarded` instead of deleting a ruled-out case (deleting a row renumbers position-based IDs). External-only — not read by the tool. |
-| `date_closed` | date | — | No | No | Date the case was closed. Format: DD/MM/YYYY. |
+| `likely_index_case` | character | FK | No | Yes | `case_id` of the case recorded as the likely source of infection for this case. Self-reference → `cases.case_id`. Drives the arrows in the "Who infected whom" view; one source per case. Template highlights it red if set to the case's own ID. |
+| `exposure_window` | character | — | No | No | *(helper)* Date range 21 to 7 days before `onset_date` (measles incubation default). Locked, auto-calculated text range in the template; uses fixed defaults (does not follow the app's editable parameters). |
+| `infectious_period` | character | — | No | No | *(helper)* Date range 4 days before to 4 days after `onset_date` (measles default). Locked, auto-calculated text range in the template; uses fixed defaults. |
 
 ---
 

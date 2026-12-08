@@ -58,14 +58,14 @@ The template also carries a **Dropdowns** tab (one editable list per categorical
 |---|---|---|---|
 | `case_id` | character | yes | unique identifier; PK; format `C-nnn`; **manually entered** (ADR-007); duplicate/wrong-format flagged red by conditional formatting |
 | `onset_date` | date | yes | drives time slider, epi curve, infectious-period logic |
-| `age_group` | character | no | fixed bands: `Under 1 year`, `1–4 years`, `5–17 years`, `18–29 years`, `30–49 years`, `50+` |
+| `age_group` | character | no | dropdown of UKHSA bands: `<1 year`, `1–4 years`, `5–17 years`, `18–29 years`, `30–49 years`, `50+ years`. Entered directly (no longer derived from a date of birth — ADR-008). |
 | `gender` | character | no | `Male`, `Female`, `Other`, `Unknown`; available as an epi-curve grouping option |
 | `vaccination_status` | character | no | `Unvaccinated`, `1 dose`, `2 doses`, `Unknown` |
 | `case_status` | character | no | `Confirmed`, `Probable`, `Possible`; **displayed in the UI as "Case confidence"** (field name unchanged) |
 | `likely_index_case` | character | no | `case_id` of the recorded source case (self-reference → cases); drives the "Who infected whom" view. One source per case. |
 | `primary_context_type` | character | no | The context type most associated with the case (e.g. `School`, `Household`). Read from the template and stored on `cases`, but not yet used by any view ("store only" — added 2026-08-22). |
 
-The Excel template's `cases` sheet also carries demographic and case-management fields for use as a working linelist (CIMS_id, forename, surname, date_of_birth, age, ethnicity, postcode, utla, report_date, date_of_rash, exposure_window, infectious_period, genotype, confirmation_test_result, vaccination_confirmation_method, vaccination_notes, travel_history, travel_history_details, probable_epi_link, total_contacts, vulnerable_contacts, status, date_closed). These are **not read by the tool** — see `docs/data-dictionary.md`. Maroon column headers in the template mark the tool-read fields above; dark blue marks the external-only fields.
+The Excel template's `cases` sheet carries only these 8 tool-read fields (maroon headers) plus two locked, light-blue helper columns — `exposure_window` and `infectious_period` (date ranges calculated from `onset_date` using fixed measles defaults; not read by the tool, shown as a convenience at data-entry time). This is the **simplified, tool-focused template (ADR-008)**. The earlier 32-column working-linelist version — with demographic, testing, outcome and case-management fields — is retained in git at tag `full-linelist-2026-12-08`.
 
 ### contexts — one row per context
 | Field | Type | Required | Notes |
