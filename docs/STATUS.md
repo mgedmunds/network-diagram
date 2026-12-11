@@ -3,13 +3,35 @@
 Single source of truth for current project state.
 Claude updates this at the end of every session. Read this first at the start of each session.
 
-**Last updated:** 2026-11-27 (session 14)
+**Last updated:** 2026-12-11 (session 15)
 
 ---
 
 ## Current focus
 
-**Batch 4 implemented (2026-11-27, session 14) on branch `amendments-batch-4` (based on `coding-standards-tidyverse`, NOT main — that branch holds the unmerged tidyverse app.R rewrite B4.1/B4.4 build on). **Pushed to `origin/amendments-batch-4` (2026-11-27); tracking set.** Four items, one commit each, not yet RStudio/Excel tested: B4.2 removed the per-sheet "Instructions" links from the template; B4.3 added a free-text `context_notes` column to the contexts sheet; B4.1 added an `Unknown` value to `exposure_relevance` and, in the Who-visited-where view, recoloured Neither → solid black and Unknown → grey dashed (ADR-002 addendum written; empty duplicate ADR-002 stub deleted); B4.4 removed the in-app `make_demo_data()` so the app is upload-only — `raw()` now `validate()`s a file is present and data-driven outputs show "Upload your outbreak data on the Home tab to begin." The worked example now lives only in the Excel template.
+**Session 15 (2026-12-11) — verification complete; session-14 stack merged to `main`.**
+The user verified the full stack on branch `simplified-template` in RStudio/Excel
+(checklist items 1–15 all passed; item 16, the Shinylive-only privacy statement, is not
+testable locally and is now Parked). Verified and approved: the **tidyverse `app.R` rewrite**
+(magrittr pipe, stringr, joins), **Batch 4** (B4.1 `Unknown` exposure_relevance + Who-visited-where
+recolour Neither→solid black / Unknown→grey dashed; B4.2 Instructions links removed; B4.3
+`context_notes` column on contexts; B4.4 upload-only, demo data removed), the **empty-`visit_dates`
+crash fix** (commit `57612a7`) and **timeline fallback** (`97894b5`), the surviving **batches 2 & 3**
+template behaviours (manual UIDs with red flagging + row greying, sort/filter/frozen panes, dropdown
+pickers showing only real IDs), and the **ADR-008 simplified template** (cases sheet = 8 maroon
+tool-read fields A–H + two locked helper columns `exposure_window`/`infectious_period`; contexts =
+4 cols incl. `context_notes`). `main` fast-forwarded from `21c42d9` to `b271752` (no merge commit,
+no conflict). Branches `amendments-batch-4` and `coding-standards-tidyverse` are now fully contained
+in `main` and can be deleted.
+
+NEXT: (1) action the two "Ready to action" timeline amendments — first capture the exact
+case-selected-timeline issue at app review, then the consecutive-day thin-line change; (2) still-open
+decisions below — the epi-window anchor (symptom vs rash onset) and the data-dictionary drift
+reconciliation; (3) confirm the privacy statement in-browser whenever a Shinylive build is next made.
+
+---
+
+**[session 14] Batch 4 implemented (2026-11-27, session 14) on branch `amendments-batch-4` (based on `coding-standards-tidyverse`, NOT main — that branch holds the unmerged tidyverse app.R rewrite B4.1/B4.4 build on). **Pushed to `origin/amendments-batch-4` (2026-11-27); tracking set.** Four items, one commit each, not yet RStudio/Excel tested: B4.2 removed the per-sheet "Instructions" links from the template; B4.3 added a free-text `context_notes` column to the contexts sheet; B4.1 added an `Unknown` value to `exposure_relevance` and, in the Who-visited-where view, recoloured Neither → solid black and Unknown → grey dashed (ADR-002 addendum written; empty duplicate ADR-002 stub deleted); B4.4 removed the in-app `make_demo_data()` so the app is upload-only — `raw()` now `validate()`s a file is present and data-driven outputs show "Upload your outbreak data on the Home tab to begin." The worked example now lives only in the Excel template.
 
 **Also this session (2026-11-27), after Batch 4, two fixes made while the user tested a hand-edited 5-case file with an EMPTY visit_dates sheet (all on `amendments-batch-4`, pushed to origin):** (a) **crash fix** (commit `57612a7`) — an empty `visit_dates` sheet made readxl type its `case_id`/`context_id` columns as logical, so the `left_join` in `flat_visits()` failed on incompatible key types inside an observer and silently tore down the session; now all four tables' join keys are coerced to character after reading, plus an amber "no visit dates yet" note in the upload summary; (b) **timeline fallback** (commit `97894b5`) — the timeline no longer blanks when a node has no visit dates: it falls back to `case_contexts` links to draw the onset + exposure/infectious windows (no visit dots). A new "Ready to action" item was logged: **the case-selected timeline still needs sorting out** (specifics to be captured at next review). Diagnostic lesson: a hand-run "replay the ingestion steps in the RStudio console" snippet is the fastest way to localise a silent crash.
 

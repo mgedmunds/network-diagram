@@ -20,74 +20,43 @@ through the "Ready to action" list. Plain English, no special format needed.
   fallback now shows one row per linked context with windows + onset, no dots (commit
   `97894b5`).
 
-*(Batch 4 — B4.1–B4.4 — implemented 2026-11-27 on branch `amendments-batch-4`; now in "Awaiting verification" below.)*
+- [ ] **Timeline: show consecutive-day attendances as a thin line, not daily dots** (requested
+  2026-12-08). In the timeline charts, when a case's visits to a context fall on consecutive calendar
+  days, draw them as a single **thin black line** spanning the run instead of one dot per day. Sizing:
+  first make the blue (exposure window) and red (infectious period) epi-window lines **25% thicker**
+  (currently plotly line `width = 14` → **17.5**); the thin black visit line is then **25% of that
+  (~4.4)**. Applies to the case-selected view (visit dots per context) and the context-selected view
+  (visit dots per case); the contacts view has no visit dots. Contained to `build_timeline_plot()` in
+  `app.R`; moderate effort, low risk, no new dependencies.
+  To confirm when actioning: (a) in the **case-selected** view the epi windows are full-height shaded
+  **rectangles**, not width-based lines, so the "25% thicker" is only visible in the context-selected
+  (and contacts) views where the windows are width-14 segments — the black-line width is taken from that
+  reference and used in both views that have dots; (b) **"consecutive" = calendar days**, so a Mon–Fri
+  run is one line but a run broken by a weekend splits into two — confirm whether weekend gaps should be
+  bridged; (c) single isolated-day visits remain **dots** (assumption).
 
 ---
 
 ## Awaiting verification
 
-- [ ] **Timeline shows epi windows without visit dates** (2026-11-27, on
-  `amendments-batch-4`, commit `97894b5`). The timeline no longer blanks when a node has no
-  visit dates — it falls back to `case_contexts` links to draw the onset date and the
-  exposure/infectious windows (derived from onset + the epi parameters), omitting the visit
-  dots. Verify: with the no-visit-dates file, select a **case** → timeline shows one row per
-  linked context with the coloured windows + dashed onset line, no grey dots; select a
-  **context** → one row per linked case with windows + onset. Then load a file *with* visit
-  dates and confirm the dots and layout are unchanged.
-
-- [ ] **Empty visit_dates crash fix** (2026-11-27, on `amendments-batch-4`, commit
-  `57612a7`). An uploaded file with an **empty visit_dates sheet** crashed the app silently
-  (readxl typed the 0-row sheet's `case_id`/`context_id` as logical → the `flat_visits()`
-  `left_join` failed on incompatible key types inside an observer → session teardown). Fix:
-  coerce all four tables' join keys to character after reading; plus an upload-summary note
-  when no visit dates are present. Verify: upload a file with cases + contexts +
-  case_contexts populated but **visit_dates empty** → app loads, network draws, amber "no
-  visit dates yet" note shows; then add visit dates → full behaviour returns.
-
-- [ ] **Batch 4 (B4.1–B4.4)** — implemented and committed on `amendments-batch-4`
-  (2026-11-27, based on `coding-standards-tidyverse`), not yet tested in RStudio/Excel.
-  Verify: (B4.2) the per-sheet "Instructions" links are gone from the template and the
-  README reads cleanly; (B4.3) the contexts sheet has a 4th `context_notes` free-text
-  column that greys out with the rest of the row until `context_id` is entered;
-  (B4.1) the `case_contexts` `exposure_relevance` dropdown now offers `Unknown`, and in
-  the app's *Who visited where* view **Neither = solid black** and **Unknown = grey
-  dashed**, with both in the floating legend; (B4.4) with **no file uploaded** the
-  Network model / Source data / timeline show "Upload your outbreak data on the Home tab
-  to begin." instead of rendering (no errors), and uploading the template still works.
-  Run `tools/make_template.R` in RStudio first (confirm it regenerates clean), then
-  `shiny::runApp()`.
-
-- [ ] **Upload privacy statement** — implemented on branch `amendments-privacy-statement`
-  (2026-08-22). `app.R` now shows "your file was read directly in your web browser … does
-  not leave your organisation's IT environment" in the upload-success box ONLY when running
-  under WebR (`IS_BROWSER_ONLY`, detected via `R.version$os == "emscripten"`). Fail-safe:
-  silent on normal R. NOTE: in **local RStudio it will NOT appear** (that is correct — it is
-  not the browser build); to actually see it, check the **deployed Shinylive build**. Verify:
-  (1) local RStudio — app runs, upload works, no privacy line; (2) Shinylive — line appears.
-
-- [ ] **Batch 2 (B2.1–B2.9)** — implemented and committed on `amendments-batch-2`
-  (2026-08-22), not yet tested in RStudio/Excel. Verify: template regenerates; Dropdowns
-  tab lists + maroon headers; cases dropdowns work; row/column resizing; and **especially
-  B2.5** — contexts column. RESOLVED 2026-08-22: auto-fill abandoned (both array and
-  AGGREGATE versions came out blank — openxlsx can't reliably write array formulas). AD is
-  now left blank; the README has a one-off manual paste (CSE `TEXTJOIN`/`MATCH`, confirmed
-  working by the user). Verify the README steps read clearly. Then run the app and confirm
-  category ordering follows the Dropdowns lists.
-
-- [ ] **Batch 3** — implemented and committed on `amendments-batch-2` (2026-08-22), not yet
-  tested. B3.1 filter + B3.2 sort enabled on cases/contexts; header + `case_id` column
-  frozen on cases. B3.3 = ADR-007: `case_id`/`context_id` now manual UIDs. Verify in Excel:
-  a duplicate or wrong-format ID turns red (flagged, not rejected — openxlsx has no custom
-  validation); the rest of a row greys out until its ID is entered; sort + filter work; and the ID dropdowns on
-  case_contexts/visit_dates list only the real cases/contexts. FIXED 2026-08-22: the ID
-  dropdowns listed ~1,000 blank rows because their `OFFSET` used `COUNTA` (which counts the
-  pre-sized empty-string cells); switched to `COUNTIF(range,"?*")`, which counts only cells
-  with real text. Re-verify the pickers now show only entered IDs. Confirm the demo data
-  (with real C-### / Ctxt-### IDs) still uploads and the app reads it.
+*(Nothing awaiting local verification. The whole session-14 stack — tidyverse `app.R`
+rewrite, Batch 4 (B4.1–B4.4), the empty-`visit_dates` crash fix and timeline fallback,
+and batches 2 & 3 template behaviours — plus the ADR-008 simplified template were verified
+in RStudio/Excel on 2026-12-11 (session 15) and merged to `main`. The one item that cannot
+be checked locally — the upload privacy statement, which only renders in the Shinylive
+browser build — is in "Parked" below until the next Shinylive build.)*
 
 ---
 
 ## Parked (needs decision or not urgent)
+
+- [ ] **Confirm the upload privacy statement in a Shinylive build** (merged to `main`;
+  verified-pending). `app.R` shows "your file was read directly in your web browser … does
+  not leave your organisation's IT environment" in the upload-success box ONLY under WebR
+  (`IS_BROWSER_ONLY`, via `R.version$os == "emscripten"`); it is silent in local RStudio by
+  design, so it was confirmed absent locally (session 15) but **not yet seen in-browser**.
+  When the next Shinylive build is produced, confirm the line appears on upload. *(raised
+  2026-08-22; moved here 2026-12-11)*
 
 - [ ] **Epi-window anchor date — symptom onset vs rash onset (epi correctness — CHECK).**
   `exposure_window` and `infectious_period` are currently calculated from `onset_date`
