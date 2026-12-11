@@ -21,8 +21,11 @@ template behaviours (manual UIDs with red flagging + row greying, sort/filter/fr
 pickers showing only real IDs), and the **ADR-008 simplified template** (cases sheet = 8 maroon
 tool-read fields A–H + two locked helper columns `exposure_window`/`infectious_period`; contexts =
 4 cols incl. `context_notes`). `main` fast-forwarded from `21c42d9` to `b271752` (no merge commit,
-no conflict). Branches `amendments-batch-4` and `coding-standards-tidyverse` are now fully contained
-in `main` and can be deleted.
+no conflict), then pushed to `origin/main` (now at `f36e229`). Branch cleanup done
+(2026-12-11): `amendments-batch-4`, `coding-standards-tidyverse` and `simplified-template`
+— all fully contained in `main` — deleted both locally and on `origin`; stale tracking
+stanzas removed from `.git/config`. Remaining branches: `main` (active) plus the older
+`data-input`, `data-model`, `network-models`, `shinylive-poc` (left in place).
 
 NEXT: (1) action the two "Ready to action" timeline amendments — first capture the exact
 case-selected-timeline issue at app review, then the consecutive-day thin-line change; (2) still-open
